@@ -16,7 +16,7 @@ import (
 // @Param image formData file true "Image File"
 // @Success 200 {object} web.Response
 // @Failure 500 {object} web.Response
-// @Router /api/v1/tags/import [post]
+// @Router /api/v1/upload [post]
 func UploadImage(c *gin.Context) {
 	appG := web.Gin{C: c}
 	file, image, err := c.Request.FormFile("image")
