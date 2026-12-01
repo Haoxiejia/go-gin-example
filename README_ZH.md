@@ -1,9 +1,31 @@
 # Go Gin Example - 博客 API [![rcard](https://goreportcard.com/badge/github.com/EDDYCJY/go-gin-example)](https://goreportcard.com/report/github.com/EDDYCJY/go-gin-example) [![GoDoc](http://img.shields.io/badge/go-documentation-blue.svg?style=flat-square)](https://godoc.org/github.com/EDDYCJY/go-gin-example) [![License](http://img.shields.io/badge/license-mit-blue.svg?style=flat-square)](https://raw.githubusercontent.com/EDDYCJY/go-gin-example/master/LICENSE)
 
-一个基于 Go 和 Gin 框架构建的生产级 RESTful 博客 API 示例，展示了真实项目的设计模式和最佳实践。
+一个基于 Go 和 Gin 框架的博客 RESTful API 示例，展示分层架构、JWT 认证、Redis 缓存、Excel 导入导出等常见后端开发实践。本项目是 [Gin 实践](https://segmentfault.com/a/1190000013297625) 连载教程的配套示例代码，适合学习和练手。
 
+> 注意：这是教学示例，不是生产级项目。配置里包含默认密码、部分写操作接口未鉴权，上线前需自行加固。
 
-## 目录
+## 项目功能
+
+这是一套**博客后端的 REST API**：给博客前端提供文章、标签的增删改查接口，外加登录认证、图片上传、Excel 导入导出等配套能力。用一句话概括：
+
+> 运营人员登录后可以管理文章和标签、上传图片、导入导出 Excel，读者通过接口获取文章内容。
+
+### 核心功能
+
+1. **用户认证**：`POST /auth` 登录（测试账号 `test / test123`），返回有效期 3 小时的 JWT Token，后续接口靠它鉴权
+2. **文章管理**：增删改查、分页列表；查询走 Redis 缓存（1 小时过期）；软删除（标记 `deleted_on`，数据不真删）；生成文章海报（文章信息 + 背景图 + 二维码）
+3. **标签管理**：增删改查、分页列表、Redis 缓存、软删除；导出 Excel（`/api/v1/tags/export`）、从 Excel 导入（`/api/v1/tags/import`）
+4. **图片上传**：`/api/v1/upload`，校验格式（jpg/jpeg/png）和大小（≤5MB），MD5 重命名
+
+### 配套能力
+
+- **Swagger 文档**：`/swagger/index.html` 可视化查看所有接口
+- **静态文件服务**：导出的 Excel、上传的图片、生成的二维码都可通过 URL 直接访问
+- **统一响应格式**：所有接口返回 `{code, msg, data}`
+
+各功能的接口细节见下文 [API 接口](#api-接口)，实现结构见 [项目结构](#项目结构)。
+
+## 教程目录
 
 本项目提供 [Gin实践](https://segmentfault.com/a/1190000013297625) 的连载示例代码
 
@@ -27,7 +49,6 @@
 18. [Gin实践 番外 Golang交叉编译](https://book.eddycjy.com/golang/gin/cgo.html)
 19. [Gin实践 番外 请入门 Makefile](https://book.eddycjy.com/golang/gin/makefile.html)
 
-
 ## 技术栈
 
 | 分类 | 技术 |
@@ -44,147 +65,107 @@
 | 图片处理 | [freetype](https://github.com/golang/freetype), [barcode](https://github.com/boombuler/barcode) |
 | 参数校验 | [beego/validation](https://github.com/astaxie/beego/validation) |
 
+依赖版本锁定在 `vendor/` 目录中。由于 `go.mod` 声明的是 `go 1.13`，使用较新版本的 Go 编译时建议显式加 `-mod=vendor` 参数。
+
 ## 项目结构
+
+采用 `cmd/` + `internal/` 布局，业务代码都在 `internal/` 下，按职责分组：
 
 ```
 go-gin-example/
-├── conf/                       # 配置文件目录
+├── cmd/
+│   └── server/
+│       └── main.go             # 应用入口：初始化 + 启动 HTTP 服务
+├── conf/
 │   └── app.ini                 # 应用配置文件
-├── docs/                       # 文档目录
-│   ├── sql/                    # 数据库脚本
-│   │   └── blog.sql            # 数据库表结构
-│   └── swagger/                # Swagger 文档
-├── middleware/                 # 中间件
-│   └── jwt/                    # JWT 认证中间件
-│       └── jwt.go
-├── models/                     # 数据模型层 (ORM)
-│   ├── article.go              # 文章模型
-│   ├── auth.go                 # 认证模型
-│   ├── models.go               # 数据库初始化
-│   └── tag.go                  # 标签模型
-├── pkg/                        # 公共包
-│   ├── app/                    # 应用工具
-│   │   ├── form.go             # 表单绑定
-│   │   ├── request.go          # 请求处理
-│   │   └── response.go         # 响应格式化
-│   ├── e/                      # 错误码
-│   │   ├── cache.go            # 缓存键常量
-│   │   ├── code.go             # 错误码定义
-│   │   └── msg.go              # 错误信息
-│   ├── export/                 # Excel 导出工具
-│   │   └── excel.go
-│   ├── file/                   # 文件工具
-│   │   └── file.go
-│   ├── gredis/                 # Redis 客户端
-│   │   └── redis.go
-│   ├── logging/                # 日志工具
-│   │   ├── file.go
-│   │   └── log.go
-│   ├── qrcode/                 # 二维码生成
-│   │   └── qrcode.go
-│   ├── setting/                # 配置管理
-│   │   └── setting.go
-│   ├── upload/                 # 图片上传工具
-│   │   └── image.go
-│   └── util/                   # 通用工具
-│       ├── jwt.go              # JWT 工具
-│       ├── md5.go              # MD5 哈希
-│       ├── pagination.go       # 分页助手
-│       └── util.go
-├── routers/                    # 路由定义
-│   ├── api/                    # API 处理器
-│   │   ├── v1/                 # API v1 处理器
-│   │   │   ├── article.go      # 文章接口
-│   │   │   └── tag.go          # 标签接口
-│   │   ├── auth.go             # 认证接口
-│   │   └── upload.go           # 图片上传接口
-│   └── router.go               # 路由初始化
-├── runtime/                    # 运行时资源
-│   ├── fonts/                  # 字体文件
-│   └── qrcode/                 # 二维码资源
-├── service/                    # 业务逻辑层
-│   ├── article_service/        # 文章服务
-│   │   ├── article.go          # 文章 CRUD 操作
-│   │   └── article_poster.go   # 海报生成
-│   ├── auth_service/           # 认证服务
-│   │   └── auth.go
-│   ├── cache_service/          # 缓存键生成
+├── docs/
+│   ├── sql/blog.sql            # 数据库表结构
+│   └── swagger/                # Swagger 生成文件
+├── internal/
+│   ├── setting/                # 配置加载（go-ini）
+│   ├── logging/                # 文件日志
+│   ├── gredis/                 # Redis 客户端（连接池）
+│   ├── errcode/                # 错误码与错误信息
+│   ├── web/                    # Web 适配：响应封装、参数校验、分页
+│   ├── middleware/
+│   │   └── jwt/                # JWT 认证中间件
+│   ├── models/                 # 数据模型层（GORM）
 │   │   ├── article.go
+│   │   ├── auth.go
+│   │   ├── models.go           # 数据库初始化与自定义回调
 │   │   └── tag.go
-│   └── tag_service/            # 标签服务
-│       └── tag.go
-├── Dockerfile                  # Docker 构建文件
-├── Makefile                    # 构建自动化
-├── go.mod                      # Go 模块定义
-├── go.sum                      # 依赖校验
-└── main.go                     # 应用入口
+│   ├── routers/                # 路由注册
+│   │   ├── router.go
+│   │   └── api/
+│   │       ├── auth.go         # 认证接口
+│   │       ├── upload.go       # 图片上传接口
+│   │       └── v1/
+│   │           ├── article.go  # 文章接口
+│   │           └── tag.go      # 标签接口
+│   ├── service/                # 业务逻辑层
+│   │   ├── article/            # 文章 CRUD + 海报生成
+│   │   ├── auth/               # 认证与 JWT 签发/解析
+│   │   ├── cache/              # Redis 缓存键生成
+│   │   ├── export/             # Excel 导出路径
+│   │   ├── qrcode/             # 二维码生成
+│   │   ├── tag/                # 标签 CRUD
+│   │   └── upload/             # 图片上传校验与路径
+│   └── pkg/                    # 通用工具
+│       ├── file/               # 文件操作
+│       └── util/               # MD5 哈希
+├── runtime/                    # 运行时产物（日志、上传图片、导出文件）
+├── vendor/                     # 依赖源码（锁定老版本）
+├── Dockerfile
+├── Makefile
+├── go.mod
+├── go.sum
+└── README_ZH.md
 ```
+
+`internal/` 是 Go 的可见性约定：只有本模块内的代码能 import，外部项目无法引用，适合放不打算对外暴露的业务代码。
 
 ## 架构设计
 
-项目采用分层架构模式：
+项目采用分层架构，依赖方向自上而下：
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        HTTP 请求                            │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       中间件层                               │
-│                    (JWT 认证)                               │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       路由层                                 │
-│                (routers/api/v1/*.go)                        │
-│        - 请求校验                                           │
-│        - 参数绑定                                           │
-│        - 响应格式化                                         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       服务层                                 │
-│                   (service/*/*.go)                          │
-│        - 业务逻辑                                           │
-│        - 缓存管理                                           │
-│        - 跨模型操作                                         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       模型层                                 │
-│                    (models/*.go)                            │
-│        - 数据库操作                                         │
-│        - CRUD 方法                                          │
-│        - 数据结构                                           │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       存储层                                 │
-│              MySQL (主存储) + Redis (缓存)                   │
-└─────────────────────────────────────────────────────────────┘
+HTTP 请求
+    │
+    ▼
+中间件层（internal/middleware/jwt）
+    JWT Token 校验（从 query 参数读取）
+    │
+    ▼
+路由层（internal/routers/api、internal/routers/api/v1）
+    请求校验、参数绑定、响应格式化
+    │
+    ▼
+服务层（internal/service/*）
+    业务逻辑、缓存管理、跨模型操作
+    │
+    ▼
+模型层（internal/models）
+    数据结构、CRUD 方法、GORM 回调
+    │
+    ▼
+存储层
+    MySQL（主存储）+ Redis（缓存）
 ```
+
+`internal/web` 提供统一响应封装和参数校验，被路由层使用；`internal/errcode` 定义错误码，各层共用。
 
 ## 功能树
 
 ```
 Go Gin 博客 API
 ├── 认证模块
-│   └── JWT 登录验证
-│       ├── Token 生成（3小时有效期）
-│       ├── Token 验证
-│       └── Token 刷新
+│   └── JWT 登录验证（Token 有效期 3 小时）
 ├── 文章管理
 │   ├── 创建文章
 │   ├── 查询文章（带 Redis 缓存）
 │   ├── 更新文章
 │   ├── 删除文章（软删除）
 │   ├── 文章列表（分页）
-│   ├── 文章统计
 │   └── 生成文章海报
 │       ├── 嵌入二维码
 │       ├── 应用背景图
@@ -219,11 +200,10 @@ Go Gin 博客 API
 |------|------|------|
 | POST | `/auth` | 用户认证，返回 JWT Token |
 | GET | `/swagger/*any` | Swagger API 文档 |
-| POST | `/upload` | 图片上传 |
-| POST | `/tags/export` | 导出标签到 Excel |
-| POST | `/tags/import` | 从 Excel 导入标签 |
 
 ### 受保护接口（需要 JWT Token）
+
+Token 通过 **Authorization Header** 传递：`Authorization: Bearer YOUR_TOKEN`，不再使用 query 参数。
 
 #### 标签接口
 
@@ -244,6 +224,14 @@ Go Gin 博客 API
 | PUT | `/api/v1/articles/:id` | 根据 ID 更新文章 |
 | DELETE | `/api/v1/articles/:id` | 根据 ID 删除文章 |
 | POST | `/api/v1/articles/poster/generate` | 生成带二维码的文章海报 |
+
+#### 上传与导入导出
+
+| 方法 | 接口 | 描述 |
+|------|------|------|
+| POST | `/api/v1/upload` | 图片上传 |
+| POST | `/api/v1/tags/export` | 导出标签到 Excel |
+| POST | `/api/v1/tags/import` | 从 Excel 导入标签 |
 
 ## 数据库设计
 
@@ -284,6 +272,8 @@ Go Gin 博客 API
 - state: TINYINT - 状态
 ```
 
+初始测试账号：`test / test123`（见 `docs/sql/blog.sql`）。
+
 ## 配置说明
 
 配置文件位于 `conf/app.ini`：
@@ -311,7 +301,7 @@ WriteTimeout = 60                # 秒
 [database]
 Type = mysql
 User = root
-Password = rootroot
+Password = rootroot              # 上线前务必修改
 Host = 127.0.0.1:3306
 Name = blog
 TablePrefix = blog_
@@ -324,11 +314,13 @@ MaxActive = 30
 IdleTimeout = 200
 ```
 
+配置中的 `conf/app.ini` 和 `runtime/` 都使用**相对路径**，必须从项目根目录启动应用，否则会找不到配置或写入失败。
+
 ## 快速开始
 
 ### 环境要求
 
-- Go 1.13+
+- Go 1.13+（较新版本请加 `-mod=vendor`）
 - MySQL 5.6+
 - Redis
 
@@ -342,24 +334,24 @@ mysql -u root -p blog < docs/sql/blog.sql
 
 ### 配置修改
 
-1. 编辑 `conf/app.ini` 以匹配您的环境
-2. 更新数据库连接信息
+1. 编辑 `conf/app.ini` 以匹配你的环境
+2. 更新数据库连接信息（默认 `root / rootroot`）
 3. 更新 Redis 连接配置
 
 ### 运行应用
 
 ```bash
-# 构建
+# 方式一：编译后运行（产出 ./server）
 make build
+./server
 
-# 运行
-./go-gin-example
-
-# 或直接运行
-go run main.go
+# 方式二：直接运行（推荐，vendor 模式锁定依赖）
+go run -mod=vendor ./cmd/server
 ```
 
-服务将启动在 `http://localhost:8000`
+> 注意：入口已移到 `cmd/server/main.go`，项目根目录不再有 `main.go`。GoLand 运行配置中 Package 应填 `github.com/EDDYCJY/go-gin-example/cmd/server`，Working directory 保持为项目根目录。
+
+服务启动在 `http://localhost:8000`，Swagger 文档地址：`http://localhost:8000/swagger/index.html`。
 
 ### 使用 Docker
 
@@ -367,7 +359,7 @@ go run main.go
 # 构建镜像
 docker build -t go-gin-example .
 
-# 运行容器
+# 运行容器（容器内 MySQL/Redis 地址需自行配置）
 docker run -p 8000:8000 go-gin-example
 ```
 
@@ -394,46 +386,51 @@ curl -X POST http://localhost:8000/auth \
 ### 2. 创建标签
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/tags?token=YOUR_TOKEN" \
+curl -X POST "http://localhost:8000/api/v1/tags" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d "name=Go&created_by=admin&state=1"
 ```
 
 ### 3. 获取标签列表
 
 ```bash
-curl "http://localhost:8000/api/v1/tags?token=YOUR_TOKEN"
+curl "http://localhost:8000/api/v1/tags" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ### 4. 创建文章
 
 ```bash
-curl -X POST "http://localhost:8000/api/v1/articles?token=YOUR_TOKEN" \
+curl -X POST "http://localhost:8000/api/v1/articles" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d "tag_id=1&title=Hello Gin&desc=Gin 入门介绍&content=文章内容...&created_by=admin&cover_image_url=http://example.com/image.jpg&state=1"
 ```
 
 ### 5. 上传图片
 
 ```bash
-curl -X POST http://localhost:8000/upload \
+curl -X POST http://localhost:8000/api/v1/upload \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -F "image=@/path/to/image.jpg"
 ```
 
 ### 6. 导出标签到 Excel
 
 ```bash
-curl -X POST http://localhost:8000/tags/export
+curl -X POST http://localhost:8000/api/v1/tags/export \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ## 核心设计模式
 
 ### 1. 软删除
-所有模型使用软删除，通过设置 `deleted_on` 时间戳而非实际删除数据。
+所有模型使用软删除，通过设置 `deleted_on` 时间戳而非实际删除数据，查询时统一加上 `deleted_on = 0` 条件。
 
 ### 2. Redis 缓存
-文章和标签数据缓存在 Redis 中，TTL 为 1 小时，以减少数据库负载。
+文章和标签数据缓存在 Redis 中，TTL 为 1 小时（3600 秒），以减少数据库负载。
 
 ### 3. 服务层模式
-业务逻辑分离到服务层，保持处理器精简，专注于请求/响应处理。
+业务逻辑分离到 `internal/service/` 下，保持路由处理器精简，专注于请求/响应处理。
 
 ### 4. 统一响应格式
 所有 API 响应遵循统一格式：
@@ -446,10 +443,13 @@ curl -X POST http://localhost:8000/tags/export
 ```
 
 ### 5. 自定义 GORM 回调
-自定义回调实现自动时间戳管理：
+`internal/models/models.go` 中替换了 GORM 默认回调，实现自动时间戳管理：
 - `CreatedOn` 在创建时设置
 - `ModifiedOn` 在修改时更新
 - `DeletedOn` 在软删除时设置
+
+### 6. 结构体嵌入
+`Article` 和 `Tag` 都嵌入 `Model` 结构体，复用 `ID`、`CreatedOn`、`ModifiedOn`、`DeletedOn` 等公共字段。这是 Go 的组合写法，不同于 Java 的继承。
 
 ## 错误码说明
 
@@ -468,6 +468,8 @@ curl -X POST http://localhost:8000/tags/export
 | 30001 | 图片保存失败 |
 | 30002 | 图片检查失败 |
 | 30003 | 图片格式无效 |
+
+完整错误码见 `internal/errcode/code.go`。
 
 ## 开发命令
 

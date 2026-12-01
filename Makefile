@@ -13,8 +13,8 @@ lint:
 	golint ./...
 
 clean:
-	rm -rf go-gin-example
-	go clean -i .
+	rm -f server
+	go clean -i ./cmd/server
 
 help:
 	@echo "make: compile packages and dependencies"
