@@ -37,7 +37,12 @@ func (t *Tag) ExistByID() (bool, error) {
 }
 
 func (t *Tag) Add() error {
-	return models.AddTag(t.Name, t.State, t.CreatedBy)
+	if err := models.AddTag(t.Name, t.State, t.CreatedBy); err != nil {
+		return err
+	}
+
+	t.invalidateListCache()
+	return nil
 }
 
 func (t *Tag) Edit() error {
@@ -48,11 +53,29 @@ func (t *Tag) Edit() error {
 		data["state"] = t.State
 	}
 
-	return models.EditTag(t.ID, data)
+	if err := models.EditTag(t.ID, data); err != nil {
+		return err
+	}
+
+	t.invalidateListCache()
+	return nil
 }
 
 func (t *Tag) Delete() error {
-	return models.DeleteTag(t.ID)
+	if err := models.DeleteTag(t.ID); err != nil {
+		return err
+	}
+
+	t.invalidateListCache()
+	return nil
+}
+
+// invalidateListCache 写操作后清掉标签列表缓存，避免读到旧数据。
+// 缓存失效失败不影响写操作本身，只记日志。
+func (t *Tag) invalidateListCache() {
+	if err := gredis.LikeDeletes(cache.CACHE_TAG + "_LIST"); err != nil {
+		logging.Warn(err)
+	}
 }
 
 func (t *Tag) Count() (int, error) {
@@ -65,6 +88,7 @@ func (t *Tag) GetAll() ([]models.Tag, error) {
 	)
 
 	cache := cache.Tag{
+		Name:  t.Name,
 		State: t.State,
 
 		PageNum:  t.PageNum,
