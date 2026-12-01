@@ -1,10 +1,12 @@
 package auth
 
 import (
-	"github.com/EDDYCJY/go-gin-example/internal/pkg/util"
+	"fmt"
 	"time"
 
 	"github.com/dgrijalva/jwt-go"
+
+	"github.com/EDDYCJY/go-gin-example/internal/pkg/util"
 )
 
 var jwtSecret []byte
@@ -38,6 +40,9 @@ func GenerateToken(username, password string) (string, error) {
 // ParseToken parsing token
 func ParseToken(token string) (*Claims, error) {
 	tokenClaims, err := jwt.ParseWithClaims(token, &Claims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
 		return jwtSecret, nil
 	})
 

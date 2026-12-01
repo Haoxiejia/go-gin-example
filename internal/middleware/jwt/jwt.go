@@ -2,6 +2,7 @@ package jwt
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/dgrijalva/jwt-go"
 	"github.com/gin-gonic/gin"
@@ -10,6 +11,8 @@ import (
 	"github.com/EDDYCJY/go-gin-example/internal/service/auth"
 )
 
+const bearerPrefix = "Bearer "
+
 // JWT is jwt middleware
 func JWT() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -17,17 +20,21 @@ func JWT() gin.HandlerFunc {
 		var data interface{}
 
 		code = errcode.SUCCESS
-		token := c.Query("token")
-		if token == "" {
+		authHeader := c.GetHeader("Authorization")
+		if !strings.HasPrefix(authHeader, bearerPrefix) {
 			code = errcode.INVALID_PARAMS
 		} else {
-			_, err := auth.ParseToken(token)
-			if err != nil {
-				switch err.(*jwt.ValidationError).Errors {
-				case jwt.ValidationErrorExpired:
-					code = errcode.ERROR_AUTH_CHECK_TOKEN_TIMEOUT
-				default:
-					code = errcode.ERROR_AUTH_CHECK_TOKEN_FAIL
+			token := strings.TrimSpace(strings.TrimPrefix(authHeader, bearerPrefix))
+			if token == "" {
+				code = errcode.INVALID_PARAMS
+			} else {
+				_, err := auth.ParseToken(token)
+				if err != nil {
+					if validationErr, ok := err.(*jwt.ValidationError); ok && validationErr.Errors == jwt.ValidationErrorExpired {
+						code = errcode.ERROR_AUTH_CHECK_TOKEN_TIMEOUT
+					} else {
+						code = errcode.ERROR_AUTH_CHECK_TOKEN_FAIL
+					}
 				}
 			}
 		}
