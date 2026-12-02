@@ -115,8 +115,6 @@ go-gin-example/
 │       └── util/               # MD5 哈希
 ├── runtime/                    # 运行时产物（日志、上传图片、导出文件）
 ├── vendor/                     # 依赖源码（锁定老版本）
-├── Dockerfile
-├── Makefile
 ├── go.mod
 ├── go.sum
 └── README_ZH.md
@@ -342,7 +340,7 @@ mysql -u root -p blog < docs/sql/blog.sql
 
 ```bash
 # 方式一：编译后运行（产出 ./server）
-make build
+go build -mod=vendor -o server ./cmd/server
 ./server
 
 # 方式二：直接运行（推荐，vendor 模式锁定依赖）
@@ -475,16 +473,19 @@ curl -X POST http://localhost:8000/api/v1/tags/export \
 
 ```bash
 # 构建
-make build
+go build -mod=vendor -o server ./cmd/server
 
 # 运行代码分析
-make tool
+go vet ./...
 
-# 运行代码检查
-make lint
+# 格式化代码（只处理自己的代码，不动 vendor）
+gofmt -w cmd internal
+
+# 运行代码检查（需先安装 golint）
+golint ./...
 
 # 清理构建产物
-make clean
+rm -f server
 ```
 
 ## 许可证
