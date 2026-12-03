@@ -18,11 +18,11 @@ type authForm struct {
 
 // @Summary Get Auth
 // @Produce  json
-// @Param username query string true "userName"
-// @Param password query string true "password"
+// @Param username formData string true "userName"
+// @Param password formData string true "password"
 // @Success 200 {object} web.Response
 // @Failure 500 {object} web.Response
-// @Router /auth [get]
+// @Router /auth [post]
 func GetAuth(c *gin.Context) {
 	appG := web.Gin{C: c}
 	valid := validation.Validation{}

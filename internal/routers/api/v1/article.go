@@ -58,7 +58,6 @@ func GetArticle(c *gin.Context) {
 // @Produce  json
 // @Param tag_id query int false "TagID"
 // @Param state query int false "State"
-// @Param created_by query int false "CreatedBy"
 // @Success 200 {object} web.Response
 // @Failure 500 {object} web.Response
 // @Router /api/v1/articles [get]
@@ -122,12 +121,13 @@ type AddArticleForm struct {
 
 // @Summary Add article
 // @Produce  json
-// @Param tag_id body int true "TagID"
-// @Param title body string true "Title"
-// @Param desc body string true "Desc"
-// @Param content body string true "Content"
-// @Param created_by body string true "CreatedBy"
-// @Param state body int true "State"
+// @Param tag_id formData int true "TagID"
+// @Param title formData string true "Title"
+// @Param desc formData string true "Desc"
+// @Param content formData string true "Content"
+// @Param created_by formData string true "CreatedBy"
+// @Param cover_image_url formData string true "CoverImageUrl"
+// @Param state formData int false "State"
 // @Success 200 {object} web.Response
 // @Failure 500 {object} web.Response
 // @Router /api/v1/articles [post]
@@ -186,12 +186,13 @@ type EditArticleForm struct {
 // @Summary Update article
 // @Produce  json
 // @Param id path int true "ID"
-// @Param tag_id body string false "TagID"
-// @Param title body string false "Title"
-// @Param desc body string false "Desc"
-// @Param content body string false "Content"
-// @Param modified_by body string true "ModifiedBy"
-// @Param state body int false "State"
+// @Param tag_id formData int true "TagID"
+// @Param title formData string true "Title"
+// @Param desc formData string true "Desc"
+// @Param content formData string true "Content"
+// @Param modified_by formData string true "ModifiedBy"
+// @Param cover_image_url formData string true "CoverImageUrl"
+// @Param state formData int false "State"
 // @Success 200 {object} web.Response
 // @Failure 500 {object} web.Response
 // @Router /api/v1/articles/{id} [put]
