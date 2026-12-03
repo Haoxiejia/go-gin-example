@@ -39,11 +39,12 @@ func (a *Article) Add() error {
 		return err
 	}
 
+	a.invalidateCache()
 	return nil
 }
 
 func (a *Article) Edit() error {
-	return models.EditArticle(a.ID, map[string]interface{}{
+	if err := models.EditArticle(a.ID, map[string]interface{}{
 		"tag_id":          a.TagID,
 		"title":           a.Title,
 		"desc":            a.Desc,
@@ -51,7 +52,12 @@ func (a *Article) Edit() error {
 		"cover_image_url": a.CoverImageUrl,
 		"state":           a.State,
 		"modified_by":     a.ModifiedBy,
-	})
+	}); err != nil {
+		return err
+	}
+
+	a.invalidateCache()
+	return nil
 }
 
 func (a *Article) Get() (*models.Article, error) {
@@ -111,7 +117,25 @@ func (a *Article) GetAll() ([]*models.Article, error) {
 }
 
 func (a *Article) Delete() error {
-	return models.DeleteArticle(a.ID)
+	if err := models.DeleteArticle(a.ID); err != nil {
+		return err
+	}
+
+	a.invalidateCache()
+	return nil
+}
+
+// invalidateCache 写操作后清掉文章列表缓存与当前文章的详情缓存，
+// 避免读到 1 小时内的旧数据。缓存失效失败不影响写操作本身，只记日志。
+func (a *Article) invalidateCache() {
+	if err := gredis.LikeDeletes(cache.CACHE_ARTICLE + "_LIST"); err != nil {
+		logging.Warn(err)
+	}
+	if a.ID > 0 {
+		if _, err := gredis.Delete((&cache.Article{ID: a.ID}).GetArticleKey()); err != nil {
+			logging.Warn(err)
+		}
+	}
 }
 
 func (a *Article) ExistByID() (bool, error) {
