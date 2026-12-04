@@ -36,6 +36,24 @@ func InitRouter() *gin.Engine {
 		//图片上传
 		apiv1.POST("/upload", api.UploadImage)
 
+		//媒体库
+		apiv1.POST("/media/upload", v1.UploadMedia)
+		apiv1.GET("/media", v1.GetMedia)
+		apiv1.DELETE("/media/:id", v1.DeleteMedia)
+
+		//评论
+		apiv1.POST("/comments", v1.SubmitComment)
+		apiv1.GET("/comments", v1.GetApprovedComments)
+		apiv1.GET("/comments/all", v1.GetAllComments)
+		apiv1.PUT("/comments/:id/audit", v1.AuditComment)
+		apiv1.DELETE("/comments/:id", v1.DeleteComment)
+
+		//分类管理
+		apiv1.GET("/categories", v1.GetCategories)
+		apiv1.POST("/categories", v1.AddCategory)
+		apiv1.PUT("/categories/:id", v1.EditCategory)
+		apiv1.DELETE("/categories/:id", v1.DeleteCategory)
+
 		//获取标签列表
 		apiv1.GET("/tags", v1.GetTags)
 		//新建标签
@@ -57,10 +75,19 @@ func InitRouter() *gin.Engine {
 		apiv1.POST("/articles", v1.AddArticle)
 		//更新指定文章
 		apiv1.PUT("/articles/:id", v1.EditArticle)
+		//发布 / 归档
+		apiv1.PUT("/articles/:id/publish", v1.PublishArticle)
+		apiv1.PUT("/articles/:id/archive", v1.ArchiveArticle)
 		//删除指定文章
 		apiv1.DELETE("/articles/:id", v1.DeleteArticle)
 		//生成文章海报
 		apiv1.POST("/articles/poster/generate", v1.GenerateArticlePoster)
+		//记录阅读（路径避免与 /articles/poster/generate 的静态段冲突）
+		apiv1.POST("/articles/view/:id", v1.RecordView)
+
+		//统计
+		apiv1.GET("/stats/overview", v1.GetStatsOverview)
+		apiv1.GET("/stats/articles", v1.GetTopArticles)
 	}
 
 	return r

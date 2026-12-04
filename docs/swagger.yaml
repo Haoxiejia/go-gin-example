@@ -47,10 +47,17 @@ paths:
       summary: Get multiple articles
     post:
       parameters:
-      - description: TagID
+      - description: 标签ID列表，逗号分隔，如 1,2,3
+        in: formData
+        name: tag_ids
+        type: string
+      - description: 主标签ID（兼容旧客户端，未传 tag_ids 时使用）
         in: formData
         name: tag_id
-        required: true
+        type: integer
+      - description: 分类ID
+        in: formData
+        name: category_id
         type: integer
       - description: Title
         in: formData
@@ -145,10 +152,17 @@ paths:
         name: id
         required: true
         type: integer
-      - description: TagID
+      - description: 标签ID列表，逗号分隔，如 1,2,3；传空则保留原标签
+        in: formData
+        name: tag_ids
+        type: string
+      - description: 主标签ID
         in: formData
         name: tag_id
-        required: true
+        type: integer
+      - description: 分类ID
+        in: formData
+        name: category_id
         type: integer
       - description: Title
         in: formData
@@ -193,6 +207,423 @@ paths:
             $ref: '#/definitions/web.Response'
             type: object
       summary: Update article
+  /api/v1/articles/{id}/archive:
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Archive an article (set state to 3)
+  /api/v1/articles/{id}/publish:
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Publish an article (set state to 1)
+  /api/v1/articles/view/{id}:
+    post:
+      parameters:
+      - description: ArticleID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Record an article view
+  /api/v1/categories:
+    get:
+      parameters:
+      - description: Name
+        in: query
+        name: name
+        type: string
+      - description: State
+        in: query
+        name: state
+        type: integer
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get multiple categories
+    post:
+      parameters:
+      - description: Name
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Sort
+        in: formData
+        name: sort
+        type: integer
+      - description: State
+        in: formData
+        name: state
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Add a category
+  /api/v1/categories/{id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Delete a category
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Name
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Sort
+        in: formData
+        name: sort
+        type: integer
+      - description: State
+        in: formData
+        name: state
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Update a category
+  /api/v1/comments:
+    get:
+      parameters:
+      - description: ArticleID
+        in: query
+        name: article_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get approved comments for an article
+    post:
+      parameters:
+      - description: ArticleID
+        in: formData
+        name: article_id
+        required: true
+        type: integer
+      - description: ParentID
+        in: formData
+        name: parent_id
+        type: integer
+      - description: UserName
+        in: formData
+        name: user_name
+        required: true
+        type: string
+      - description: Email
+        in: formData
+        name: email
+        type: string
+      - description: Content
+        in: formData
+        name: content
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Submit a comment (pending review)
+  /api/v1/comments/{id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Delete a comment
+  /api/v1/comments/{id}/audit:
+    put:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: State(1=approve,2=spam)
+        in: formData
+        name: state
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Audit a comment
+  /api/v1/comments/all:
+    get:
+      parameters:
+      - description: State
+        in: query
+        name: state
+        type: integer
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get all comments (admin, with state filter)
+  /api/v1/media:
+    get:
+      parameters:
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get media list
+  /api/v1/media/{id}:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Delete a media file
+  /api/v1/media/upload:
+    post:
+      parameters:
+      - description: Image File
+        in: formData
+        name: image
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Upload a media file
+  /api/v1/stats/articles:
+    get:
+      parameters:
+      - description: Limit
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get top articles by PV
+  /api/v1/stats/overview:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: Get dashboard overview
   /api/v1/tags:
     get:
       parameters:
