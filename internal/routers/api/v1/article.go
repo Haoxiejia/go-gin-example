@@ -2,6 +2,9 @@ package v1
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/astaxie/beego/validation"
 	"github.com/boombuler/barcode/qr"
@@ -68,13 +71,19 @@ func GetArticles(c *gin.Context) {
 	state := -1
 	if arg := c.Query("state"); arg != "" {
 		state = com.StrTo(arg).MustInt()
-		valid.Range(state, 0, 1, "state")
+		valid.Range(state, 0, 4, "state")
 	}
 
 	tagId := -1
 	if arg := c.Query("tag_id"); arg != "" {
 		tagId = com.StrTo(arg).MustInt()
 		valid.Min(tagId, 1, "tag_id")
+	}
+
+	categoryId := -1
+	if arg := c.Query("category_id"); arg != "" {
+		categoryId = com.StrTo(arg).MustInt()
+		valid.Min(categoryId, 0, "category_id")
 	}
 
 	if valid.HasErrors() {
@@ -84,10 +93,11 @@ func GetArticles(c *gin.Context) {
 	}
 
 	articleService := article.Article{
-		TagID:    tagId,
-		State:    state,
-		PageNum:  web.GetPage(c),
-		PageSize: setting.AppSetting.PageSize,
+		TagID:      tagId,
+		CategoryID: categoryId,
+		State:      state,
+		PageNum:    web.GetPage(c),
+		PageSize:   setting.AppSetting.PageSize,
 	}
 
 	total, err := articleService.Count()
@@ -109,19 +119,70 @@ func GetArticles(c *gin.Context) {
 	appG.Response(http.StatusOK, errcode.SUCCESS, data)
 }
 
+// parseTagIDs 解析逗号分隔的 tag_ids 字符串，如 "1,2,3" -> []int{1,2,3}
+func parseTagIDs(s string) []int {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	var ids []int
+	seen := make(map[int]bool)
+	for _, part := range strings.Split(s, ",") {
+		id, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// validateTagIDs 校验标签 ID 都存在（未删除）
+func validateTagIDs(ids []int) bool {
+	for _, id := range ids {
+		tagService := tag.Tag{ID: id}
+		exists, err := tagService.ExistByID()
+		if err != nil || !exists {
+			return false
+		}
+	}
+	return true
+}
+
+// validateArticleState 校验文章状态：0草稿/1发布/2待审/3归档/4定时
+func validateArticleState(state int) bool {
+	return state >= 0 && state <= 4
+}
+
+// checkPublishParams 校验状态与定时时间的组合：state=4 必须提供未来时间
+func checkPublishParams(state, scheduledAt int) bool {
+	if !validateArticleState(state) {
+		return false
+	}
+	if state == 4 {
+		return scheduledAt > int(time.Now().Unix())
+	}
+	return true
+}
+
 type AddArticleForm struct {
-	TagID         int    `form:"tag_id" valid:"Required;Min(1)"`
+	TagID         int    `form:"tag_id"`
+	CategoryID    int    `form:"category_id"`
+	TagIDs        string `form:"tag_ids"`
 	Title         string `form:"title" valid:"Required;MaxSize(100)"`
 	Desc          string `form:"desc" valid:"Required;MaxSize(255)"`
 	Content       string `form:"content" valid:"Required;MaxSize(65535)"`
 	CreatedBy     string `form:"created_by" valid:"Required;MaxSize(100)"`
 	CoverImageUrl string `form:"cover_image_url" valid:"Required;MaxSize(255)"`
-	State         int    `form:"state" valid:"Range(0,1)"`
+	State         int    `form:"state"`
+	ScheduledAt   int    `form:"scheduled_at"`
 }
 
 // @Summary Add article
 // @Produce  json
-// @Param tag_id formData int true "TagID"
+// @Param tag_ids formData string false "标签ID列表，逗号分隔，如 1,2,3"
+// @Param tag_id formData int false "主标签ID（兼容旧客户端，未传 tag_ids 时使用）"
+// @Param category_id formData int false "分类ID"
 // @Param title formData string true "Title"
 // @Param desc formData string true "Desc"
 // @Param content formData string true "Content"
@@ -142,26 +203,34 @@ func AddArticle(c *gin.Context) {
 		appG.Response(httpCode, errCode, nil)
 		return
 	}
-
-	tagService := tag.Tag{ID: form.TagID}
-	exists, err := tagService.ExistByID()
-	if err != nil {
-		appG.Response(http.StatusInternalServerError, errcode.ERROR_EXIST_TAG_FAIL, nil)
+	if !checkPublishParams(form.State, form.ScheduledAt) {
+		appG.Response(http.StatusBadRequest, errcode.INVALID_PARAMS, nil)
 		return
 	}
 
-	if !exists {
+	tagIDs := parseTagIDs(form.TagIDs)
+	if len(tagIDs) == 0 && form.TagID > 0 {
+		tagIDs = []int{form.TagID}
+	}
+	if len(tagIDs) == 0 {
+		appG.Response(http.StatusBadRequest, errcode.INVALID_PARAMS, nil)
+		return
+	}
+	if !validateTagIDs(tagIDs) {
 		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_TAG, nil)
 		return
 	}
 
 	articleService := article.Article{
-		TagID:         form.TagID,
+		TagID:         tagIDs[0],
+		CategoryID:    form.CategoryID,
+		TagIDs:        tagIDs,
 		Title:         form.Title,
 		Desc:          form.Desc,
 		Content:       form.Content,
 		CoverImageUrl: form.CoverImageUrl,
 		State:         form.State,
+		ScheduledAt:   form.ScheduledAt,
 		CreatedBy:     form.CreatedBy,
 	}
 	if err := articleService.Add(); err != nil {
@@ -174,19 +243,24 @@ func AddArticle(c *gin.Context) {
 
 type EditArticleForm struct {
 	ID            int    `form:"id" valid:"Required;Min(1)"`
-	TagID         int    `form:"tag_id" valid:"Required;Min(1)"`
+	TagID         int    `form:"tag_id"`
+	CategoryID    int    `form:"category_id"`
+	TagIDs        string `form:"tag_ids"`
 	Title         string `form:"title" valid:"Required;MaxSize(100)"`
 	Desc          string `form:"desc" valid:"Required;MaxSize(255)"`
 	Content       string `form:"content" valid:"Required;MaxSize(65535)"`
 	ModifiedBy    string `form:"modified_by" valid:"Required;MaxSize(100)"`
 	CoverImageUrl string `form:"cover_image_url" valid:"Required;MaxSize(255)"`
-	State         int    `form:"state" valid:"Range(0,1)"`
+	State         int    `form:"state"`
+	ScheduledAt   int    `form:"scheduled_at"`
 }
 
 // @Summary Update article
 // @Produce  json
 // @Param id path int true "ID"
-// @Param tag_id formData int true "TagID"
+// @Param tag_ids formData string false "标签ID列表，逗号分隔，如 1,2,3；传空则保留原标签"
+// @Param tag_id formData int false "主标签ID"
+// @Param category_id formData int false "分类ID"
 // @Param title formData string true "Title"
 // @Param desc formData string true "Desc"
 // @Param content formData string true "Content"
@@ -207,16 +281,33 @@ func EditArticle(c *gin.Context) {
 		appG.Response(httpCode, errCode, nil)
 		return
 	}
+	if !checkPublishParams(form.State, form.ScheduledAt) {
+		appG.Response(http.StatusBadRequest, errcode.INVALID_PARAMS, nil)
+		return
+	}
+
+	tagIDs := parseTagIDs(form.TagIDs)
+	if len(tagIDs) > 0 && !validateTagIDs(tagIDs) {
+		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_TAG, nil)
+		return
+	}
+	primaryTagID := form.TagID
+	if len(tagIDs) > 0 {
+		primaryTagID = tagIDs[0]
+	}
 
 	articleService := article.Article{
 		ID:            form.ID,
-		TagID:         form.TagID,
+		TagID:         primaryTagID,
+		CategoryID:    form.CategoryID,
+		TagIDs:        tagIDs,
 		Title:         form.Title,
 		Desc:          form.Desc,
 		Content:       form.Content,
 		CoverImageUrl: form.CoverImageUrl,
 		ModifiedBy:    form.ModifiedBy,
 		State:         form.State,
+		ScheduledAt:   form.ScheduledAt,
 	}
 	exists, err := articleService.ExistByID()
 	if err != nil {
@@ -225,18 +316,6 @@ func EditArticle(c *gin.Context) {
 	}
 	if !exists {
 		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_ARTICLE, nil)
-		return
-	}
-
-	tagService := tag.Tag{ID: form.TagID}
-	exists, err = tagService.ExistByID()
-	if err != nil {
-		appG.Response(http.StatusInternalServerError, errcode.ERROR_EXIST_TAG_FAIL, nil)
-		return
-	}
-
-	if !exists {
-		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_TAG, nil)
 		return
 	}
 
@@ -322,4 +401,56 @@ func GenerateArticlePoster(c *gin.Context) {
 		"poster_url":      qrcode.GetQrCodeFullUrl(posterName),
 		"poster_save_url": filePath + posterName,
 	})
+}
+
+// @Summary Publish an article (set state to 1)
+// @Produce  json
+// @Param id path int true "ID"
+// @Success 200 {object} web.Response
+// @Failure 500 {object} web.Response
+// @Router /api/v1/articles/{id}/publish [put]
+func PublishArticle(c *gin.Context) {
+	appG := web.Gin{C: c}
+	id := com.StrTo(c.Param("id")).MustInt()
+	if id < 1 {
+		appG.Response(http.StatusBadRequest, errcode.INVALID_PARAMS, nil)
+		return
+	}
+	svc := article.Article{ID: id}
+	exists, err := svc.ExistByID()
+	if err != nil || !exists {
+		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_ARTICLE, nil)
+		return
+	}
+	if err := svc.SetState(1); err != nil {
+		appG.Response(http.StatusInternalServerError, errcode.ERROR_EDIT_ARTICLE_FAIL, nil)
+		return
+	}
+	appG.Response(http.StatusOK, errcode.SUCCESS, nil)
+}
+
+// @Summary Archive an article (set state to 3)
+// @Produce  json
+// @Param id path int true "ID"
+// @Success 200 {object} web.Response
+// @Failure 500 {object} web.Response
+// @Router /api/v1/articles/{id}/archive [put]
+func ArchiveArticle(c *gin.Context) {
+	appG := web.Gin{C: c}
+	id := com.StrTo(c.Param("id")).MustInt()
+	if id < 1 {
+		appG.Response(http.StatusBadRequest, errcode.INVALID_PARAMS, nil)
+		return
+	}
+	svc := article.Article{ID: id}
+	exists, err := svc.ExistByID()
+	if err != nil || !exists {
+		appG.Response(http.StatusOK, errcode.ERROR_NOT_EXIST_ARTICLE, nil)
+		return
+	}
+	if err := svc.SetState(3); err != nil {
+		appG.Response(http.StatusInternalServerError, errcode.ERROR_EDIT_ARTICLE_FAIL, nil)
+		return
+	}
+	appG.Response(http.StatusOK, errcode.SUCCESS, nil)
 }

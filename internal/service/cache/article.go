@@ -6,9 +6,10 @@ import (
 )
 
 type Article struct {
-	ID    int
-	TagID int
-	State int
+	ID         int
+	TagID      int
+	CategoryID int
+	State      int
 
 	PageNum  int
 	PageSize int
@@ -29,6 +30,9 @@ func (a *Article) GetArticlesKey() string {
 	}
 	if a.TagID > 0 {
 		keys = append(keys, strconv.Itoa(a.TagID))
+	}
+	if a.CategoryID > 0 {
+		keys = append(keys, "c"+strconv.Itoa(a.CategoryID))
 	}
 	if a.State >= 0 {
 		keys = append(keys, strconv.Itoa(a.State))
