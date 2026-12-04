@@ -12,6 +12,7 @@ import (
 	"github.com/EDDYCJY/go-gin-example/internal/logging"
 	"github.com/EDDYCJY/go-gin-example/internal/models"
 	"github.com/EDDYCJY/go-gin-example/internal/routers"
+	articleService "github.com/EDDYCJY/go-gin-example/internal/service/article"
 	"github.com/EDDYCJY/go-gin-example/internal/service/auth"
 	"github.com/EDDYCJY/go-gin-example/internal/setting"
 )
@@ -33,6 +34,9 @@ func init() {
 // @license.url https://github.com/EDDYCJY/go-gin-example/blob/master/LICENSE
 func main() {
 	gin.SetMode(setting.ServerSetting.RunMode)
+
+	// 启动定时发布任务（每分钟扫描到点的定时文章）
+	articleService.StartScheduledPublisher()
 
 	routersInit := routers.InitRouter()
 	readTimeout := setting.ServerSetting.ReadTimeout
