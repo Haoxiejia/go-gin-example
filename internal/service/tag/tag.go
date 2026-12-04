@@ -76,6 +76,10 @@ func (t *Tag) invalidateListCache() {
 	if err := gredis.LikeDeletes(cache.CACHE_TAG + "_LIST"); err != nil {
 		logging.Warn(err)
 	}
+	// 删除标签会解绑文章的 tag_id，文章列表缓存也要清，避免读到旧的关联
+	if err := gredis.LikeDeletes(cache.CACHE_ARTICLE + "_LIST"); err != nil {
+		logging.Warn(err)
+	}
 }
 
 func (t *Tag) Count() (int, error) {

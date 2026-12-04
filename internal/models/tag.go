@@ -86,13 +86,34 @@ func ExistTagByID(id int) (bool, error) {
 	return false, nil
 }
 
-// DeleteTag delete a tag
+// DeleteTag 软删除标签，并同步解绑引用它的文章，避免文章 tag_id 指向已删除标签。
+// 用事务保证「解绑 + 删除」要么全成功要么全失败。
 func DeleteTag(id int) error {
-	if err := db.Where("id = ?", id).Delete(&Tag{}).Error; err != nil {
+	tx := db.Begin()
+	if err := tx.Error; err != nil {
 		return err
 	}
 
-	return nil
+	// 1. 把文章的主标签引用置 0
+	if err := tx.Model(&Article{}).Where("tag_id = ? AND deleted_on = ?", id, 0).
+		Updates(map[string]interface{}{"tag_id": 0}).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	// 2. 清理多标签关联表
+	if err := tx.Exec("DELETE FROM blog_article_tag WHERE tag_id = ?", id).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	// 3. 软删除标签本身
+	if err := tx.Where("id = ?", id).Delete(&Tag{}).Error; err != nil {
+		tx.Rollback()
+		return err
+	}
+
+	return tx.Commit().Error
 }
 
 // EditTag modify a single tag
