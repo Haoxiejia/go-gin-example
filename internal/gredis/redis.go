@@ -115,3 +115,18 @@ func LikeDeletes(key string) error {
 
 	return nil
 }
+
+// SetNX 仅当 key 不存在时设置，成功返回 true。用于限流等场景。
+func SetNX(key string, value interface{}, seconds int) (bool, error) {
+	conn := RedisConn.Get()
+	defer conn.Close()
+
+	reply, err := redis.String(conn.Do("SET", key, value, "NX", "EX", seconds))
+	if err == redis.ErrNil {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return reply == "OK", nil
+}
