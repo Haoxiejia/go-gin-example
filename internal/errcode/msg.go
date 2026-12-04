@@ -48,6 +48,9 @@ var MsgFlags = map[int]string{
 	ERROR_NOT_EXIST_COMMENT:         "该评论不存在",
 	ERROR_COMMENT_RATE_LIMIT:        "评论太频繁，请稍后再试",
 	ERROR_COMMENT_SENSITIVE:         "评论包含敏感词",
+	ERROR_LIKE_DB_FAIL:              "点赞失败",
+	ERROR_UNLIKE_DB_FAIL:            "取消点赞失败",
+	ERROR_LIKE_STATUS_FAIL:          "获取点赞状态失败",
 }
 
 // GetMsg get error information based on Code

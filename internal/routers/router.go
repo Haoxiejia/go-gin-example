@@ -30,6 +30,21 @@ func InitRouter() *gin.Engine {
 	r.POST("/auth", api.GetAuth)
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
+	// 公开接口（读者前台，无 JWT）。独立前缀避免与 /api/v1 的路由树冲突。
+	pub := r.Group("/api/public")
+	{
+		pub.GET("/articles", v1.PublicGetArticles)
+		pub.GET("/articles/:id", v1.PublicGetArticle)
+		pub.POST("/articles/:id/view", v1.PublicRecordView)
+		pub.GET("/articles/:id/like", v1.PublicLikeStatus)
+		pub.POST("/articles/:id/like", v1.PublicLike)
+		pub.DELETE("/articles/:id/like", v1.PublicUnlike)
+		pub.GET("/tags", v1.PublicGetTags)
+		pub.GET("/categories", v1.PublicGetCategories)
+		pub.GET("/comments", v1.PublicGetComments)
+		pub.POST("/comments", v1.PublicSubmitComment)
+	}
+
 	apiv1 := r.Group("/api/v1")
 	apiv1.Use(jwt.JWT())
 	{

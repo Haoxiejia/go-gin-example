@@ -20,6 +20,186 @@ info:
   title: Golang Gin API
   version: "1.0"
 paths:
+  /api/public/articles:
+    get:
+      parameters:
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      - description: TagID
+        in: query
+        name: tag_id
+        type: integer
+      - description: CategoryID
+        in: query
+        name: category_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: list published articles'
+  /api/public/articles/{id}:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: article detail'
+  /api/public/articles/{id}/like:
+    delete:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: unlike an article'
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: like status'
+    post:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: like an article'
+  /api/public/articles/{id}/view:
+    post:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: record article view'
+  /api/public/categories:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: list categories'
+  /api/public/comments:
+    get:
+      parameters:
+      - description: ArticleID
+        in: query
+        name: article_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: approved comments of an article'
+    post:
+      parameters:
+      - description: ArticleID
+        in: formData
+        name: article_id
+        required: true
+        type: integer
+      - description: UserName
+        in: formData
+        name: user_name
+        required: true
+        type: string
+      - description: Email
+        in: formData
+        name: email
+        type: string
+      - description: Content
+        in: formData
+        name: content
+        required: true
+        type: string
+      - description: ParentID
+        in: formData
+        name: parent_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: submit a comment (pending review)'
+  /api/public/tags:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/web.Response'
+            type: object
+      summary: 'Public: list tags'
   /api/v1/articles:
     get:
       parameters:

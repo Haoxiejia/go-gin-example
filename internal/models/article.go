@@ -22,6 +22,9 @@ type Article struct {
 	ModifiedBy    string `json:"modified_by"`
 	State         int    `json:"state"`
 	ScheduledAt   int    `json:"scheduled_at"`
+
+	// LikeCount 点赞数，不落库，由 handler 按需填充（避免文章缓存存到过期计数）
+	LikeCount int `json:"like_count" gorm:"-"`
 }
 
 // ExistArticleByID checks if an article exists based on ID
